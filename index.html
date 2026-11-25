@@ -3209,7 +3209,9 @@
     try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.entries) return s; } catch (e) {}
     return { entries: [], sessions: [], lastExport: 0, draft: null };
   }
-  function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+  // true when the phone took it. A full or blocked storage answers false: the caller puts db back and says so, nothing is claimed.
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { return false; } }
+  const NOT_SAVED = 'Could not save on this phone. Nothing was changed';
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   // ---------- dates ----------
@@ -3367,7 +3369,8 @@
   function setStatus() {
     const t = statusEl.value.replace(/\s+/g, ' ').trim().slice(0, 40);
     if (t === myStatus()) return;
-    db.status = t ? { day: todayKey(), text: t } : null; save();
+    const was = db.status; db.status = t ? { day: todayKey(), text: t } : null;
+    if (!save()) { db.status = was; toast(NOT_SAVED, 3200); return; }   // not stored: not sent either
     wordBtn.classList.toggle('has', !!t);
     wordUnsent = true;
     syncCircle(true);
@@ -3382,17 +3385,19 @@
   saveBtn.addEventListener('click', () => {
     const t = text.value.trim(); if (!t && !mood) return;
     clearTimeout(statusT); setStatus();
+    const day = targetDay();
+    const ts = backdated ? keyToDate(day).setHours(23, 0, 0, 0) : Date.now();
+    const entry = { id: uid(), ts, day, text: t, mood, edited: 0 }; if (bring && t) entry.bring = true;
+    // write first: if the phone cannot store it, the words and the face stay exactly as they are
+    const draft = db.draft; db.entries.push(entry); db.draft = null;
+    if (!save()) { db.entries.pop(); db.draft = draft; toast(NOT_SAVED, 3200); return; }
     if (t) {
       const ghost = el('div', 'sent-ghost', text.value);
       ghost.style.maxHeight = text.offsetHeight + 'px';
       text.parentNode.appendChild(ghost); setTimeout(() => ghost.remove(), 500);
     }
     const ring = el('span', 'save-ring'); document.body.appendChild(ring); setTimeout(() => ring.remove(), 1300);
-    const day = targetDay();
-    const ts = backdated ? keyToDate(day).setHours(23, 0, 0, 0) : Date.now();
-    const entry = { id: uid(), ts, day, text: t, mood, edited: 0 }; if (bring && t) entry.bring = true;
-    db.entries.push(entry);
-    text.value = ''; mood = 0; backdated = false; bring = false; db.draft = null; save();
+    text.value = ''; mood = 0; backdated = false; bring = false;
     syncMoodRow(); renderTodayHead(); renderTodayEntries(); text.blur();
     const chip = $('#earlier'); chip.classList.remove('pop'); void chip.offsetWidth; chip.classList.add('pop');
     syncCircle(true);
@@ -3432,7 +3437,8 @@
         tools.append(edit, flag, del); card.appendChild(tools);
         flag.addEventListener('click', () => {
           if (e.bring) delete e.bring; else e.bring = true;
-          save(); renderAll(); if (sheetDay) openSheet(sheetDay, true); toast(e.bring ? 'Flagged for your session' : 'Flag off');
+          if (!save()) { if (e.bring) delete e.bring; else e.bring = true; toast(NOT_SAVED, 3200); return; }
+          renderAll(); if (sheetDay) openSheet(sheetDay, true); toast(e.bring ? 'Flagged for your session' : 'Flag off');
         });
         edit.addEventListener('click', () => {
           editing = true; tools.remove(); body.classList.add('hidden');
@@ -3445,14 +3451,19 @@
           r.append(ok, cancel); card.appendChild(r);
           ok.addEventListener('click', () => {
             const nt = ta.value.trim(); if (!nt) return;
-            if (nt !== e.text || nm !== e.mood) { e.text = nt; e.mood = nm; e.edited = Date.now(); save(); }
+            if (nt !== e.text || nm !== e.mood) {
+              const was = [e.text, e.mood, e.edited]; e.text = nt; e.mood = nm; e.edited = Date.now();
+              if (!save()) { [e.text, e.mood, e.edited] = was; toast(NOT_SAVED, 3200); return; }   // the form stays open with what you typed
+            }
             renderAll(); if (sheetDay) openSheet(sheetDay, true); toast('Updated');
           });
           cancel.addEventListener('click', () => { renderAll(); if (sheetDay) openSheet(sheetDay, true); });
         });
         del.addEventListener('click', () => {
           if (!confirm('Delete this entry? This cannot be undone.')) return;
-          db.entries = db.entries.filter((x) => x.id !== e.id); save(); renderAll();
+          const was = db.entries; db.entries = db.entries.filter((x) => x.id !== e.id);
+          if (!save()) { db.entries = was; toast(NOT_SAVED, 3200); return; }
+          renderAll();
           if (sheetDay) { if (db.entries.some((x) => x.day === sheetDay)) openSheet(sheetDay, true); else closeSheet(); }
           toast('Deleted');
         });
@@ -3696,7 +3707,9 @@
   $('#from').addEventListener('change', renderExport); $('#to').addEventListener('change', renderExport);
   $('#mark-session').addEventListener('click', () => {
     const k = todayKey(); if (db.sessions.includes(k)) { toast('Already marked'); return; }
-    db.sessions.push(k); db.sessions.sort(); save(); renderExport(); toast('Session marked');
+    db.sessions.push(k); db.sessions.sort();
+    if (!save()) { db.sessions = db.sessions.filter((x) => x !== k); toast(NOT_SAVED, 3200); return; }
+    renderExport(); toast('Session marked');
   });
   function rangeBounds() {
     const v = range, t = todayKey();
@@ -4048,6 +4061,7 @@
     try {
       const data = JSON.parse(await f.text());
       if (!Array.isArray(data.entries)) throw new Error('bad');
+      const was = { entries: db.entries.slice(), sessions: db.sessions.slice(), circles: db.circles.slice(), statusTo: db.statusTo };
       const have = new Set(db.entries.map((e) => e.id)); let added = 0;
       for (const e of data.entries) if (e && e.id && !have.has(e.id)) { db.entries.push(e); added++; }
       for (const s of data.sessions || []) if (!db.sessions.includes(s)) db.sessions.push(s);
@@ -4061,7 +4075,9 @@
       if (joined && Array.isArray(data.statusTo) && !(db.statusTo || []).length) db.statusTo = data.statusTo.map(cleanCode);
       const st = data.settings || {};
       try { if (st.rain === '1' || st.rain === '0') localStorage.setItem('feeling.rain', st.rain); if (st.sound === '1' || st.sound === '0') localStorage.setItem('feeling.docksound', st.sound); } catch (e) {}
-      db.sessions.sort(); save(); renderAll();
+      db.sessions.sort();
+      if (!save()) { Object.assign(db, was); toast(NOT_SAVED, 3200); ev.target.value = ''; return; }
+      renderAll();
       if (joined) { renderCircleCard(); syncCircle(true); }
       const msg = `Restored ${added} new entr${added === 1 ? "y" : "ies"}` + (joined ? ` and ${joined} circle${joined > 1 ? 's' : ''}` : '');
       if (PLACE_NAMES[st.place] && st.place !== getPlace()) { setPlace(st.place); setTimeout(() => toast(msg, 2600), 2000); } else toast(msg);   // after the place's own toast
@@ -4202,7 +4218,8 @@
       b.addEventListener('click', () => {
         const cur = wordTo(), on = cur.includes(c.code);
         if (on && cur.length === 1) { toast('The word needs at least one circle'); return; }
-        db.statusTo = on ? cur.filter((x) => x !== c.code) : cur.concat(c.code); save();
+        const was = db.statusTo; db.statusTo = on ? cur.filter((x) => x !== c.code) : cur.concat(c.code);
+        if (!save()) { db.statusTo = was; toast(NOT_SAVED, 3200); return; }
         renderWordTo();
         if (myStatus()) { wordUnsent = true; syncCircle(true); }
       });
@@ -4438,7 +4455,8 @@
     if (code.length < 6) { toast('A code is 6 to 12 letters or digits'); circleCode.focus(); return; }
     if (circles().some((c) => c.code === code)) { toast('You are already in ' + code); return; }
     const c = { name, code, id: uid(), members: [], seen: 0 };
-    db.circles.push(c); save();
+    db.circles.push(c);
+    if (!save()) { db.circles.pop(); toast(NOT_SAVED, 3200); return; }   // not stored: the circle never hears of it
     joinOpen = false; circleCode.value = '';
     renderCircleCard(); syncCircle();
     if (checkinsOn() && pushable && Notification.permission === 'granted') subscribeIn([c]).catch(() => {});   // check-ins follow you into the new circle
@@ -4450,8 +4468,9 @@
   }
   async function leaveCircle(c) {
     if (!confirm(`Leave ${circles().length > 1 ? c.code : 'the circle'}? Your faces disappear for the others there.`)) return;
+    const was = db.circles; db.circles = db.circles.filter((x) => x !== c);
+    if (!save()) { db.circles = was; toast(NOT_SAVED, 3200); return; }   // stored first, so the Worker is only told once the phone has let go
     try { await fetch(CIRCLE_API + c.code, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id }) }); } catch (e) {}   // takes the push subscription too
-    db.circles = db.circles.filter((x) => x !== c);
     if (!circles().length && db.checkins.on) { await checkinUnsubscribe(); db.checkins.on = false; }
     save(); renderCircleCard(); renderCircle(); toast('Left ' + c.code);
   }
