@@ -3450,7 +3450,7 @@
           ok.type = 'button'; cancel.type = 'button';
           r.append(ok, cancel); card.appendChild(r);
           ok.addEventListener('click', () => {
-            const nt = ta.value.trim(); if (!nt) return;
+            const nt = ta.value.trim(); if (!nt && !nm) return;   // a face alone is an entry (Feeling 59); only a fully empty one is refused
             if (nt !== e.text || nm !== e.mood) {
               const was = [e.text, e.mood, e.edited]; e.text = nt; e.mood = nm; e.edited = Date.now();
               if (!save()) { [e.text, e.mood, e.edited] = was; toast(NOT_SAVED, 3200); return; }   // the form stays open with what you typed
