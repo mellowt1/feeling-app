@@ -1,10 +1,14 @@
 // Offline cache. No network calls are made except to fetch the app's own files.
 const CACHE = 'feeling-v75';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
+// Tokyo's three clips (460 KB together) are fetched with the app, so the place sounds the same offline.
+// They are tried after the app's own files and never hold up an install; one that fails is stored on first play instead.
+const SOUNDS = ['./sounds/tokyo-charge.mp3', './sounds/tokyo-breath.mp3', './sounds/tokyo-roar.mp3'];
 
 self.addEventListener('install', (e) => {
   // The page is fetched with the cache name as a query so the GitHub Pages CDN (10 min cache) cannot hand back the previous version.
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => f.endsWith('.html') || f === './' ? new Request(f + '?' + CACHE, { cache: 'reload' }) : f))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => f.endsWith('.html') || f === './' ? new Request(f + '?' + CACHE, { cache: 'reload' }) : f))
+    .then(() => Promise.all(SOUNDS.map((f) => c.add(f).catch(() => {}))))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -14,17 +18,21 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Cache first, then network. Updates land on the next launch.
+// Cache first, then network. Only the app's own files are handled here: the circle Worker and the hub
+// go straight to the network and are never stored. A file that was not in the cache is stored the first
+// time it is fetched, if it is a plain 200 without a query string (a query would add a new entry each time).
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  if (url.origin !== self.location.origin) return;
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then((hit) => {
-      const fetching = fetch(e.request).then((res) => {
-        if (res && res.ok) caches.open(CACHE).then((c) => c.put(e.request, res.clone()));
-        return res;
-      }).catch(() => hit);
-      return hit || fetching;
-    })
+    caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
+      if (res.status === 200 && res.type === 'basic' && !url.search) {
+        const copy = res.clone();   // taken now: once the page starts reading the answer it can no longer be copied
+        e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {}));
+      }
+      return res;
+    }))
   );
 });
 
