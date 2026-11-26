@@ -3233,6 +3233,15 @@
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const SVGNS = 'http://www.w3.org/2000/svg';
+  // A request with a limit (Feeling 76): after ms it is given up, the reading of the answer included, and fails like any
+  // other lost connection, with an AbortError. Nothing waits forever on a bad line, and a stuck sync cannot block the next one.
+  function fetchLimit(url, opts, ms) {
+    const ac = new AbortController();
+    setTimeout(() => ac.abort(), ms);   // left to run out: stopping a request that has finished does nothing
+    return fetch(url, Object.assign({}, opts, { signal: ac.signal }));
+  }
+  const CIRCLE_MS = 12e3;    // the circle Worker and the hub's small questions
+  const TALK_MS = 130e3;     // Write with Claude: the hub gives Claude 120 s for one try
   let toastT; function toast(msg, ms) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 1800); }
   function groupByDay(entries) {
     const map = new Map();
@@ -3955,14 +3964,15 @@
       const body = { range: RANGE_NAMES[range] || 'Custom', entries: [...es].sort((x, y) => x.ts - y.ts).map((e) => {
         const r = { day: e.day, time: fmtTime(e.ts), mood: WORDS[e.mood] || '', text: e.text || '' }; if (e.bring) r.bring = true; return r; }) };
       try {
-        const res = await fetch(`${HUB}/api/talk/${code}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const res = await fetchLimit(`${HUB}/api/talk/${code}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, TALK_MS);
         if (res.status === 404) { lsSet('feeling.hubcode', ''); toast('That code did not work'); claude.textContent = 'Write it with Claude'; codeRow.classList.remove('hidden'); return; }
+        if (res.status === 413) { toast('That is too much for Claude at once. Pick a shorter range', 3600); claude.textContent = 'Write it with Claude'; return; }   // the hub takes 160 KB
         const out = await res.json();
         if (!res.ok || !Array.isArray(out.sections) || !out.sections.length) throw new Error('no answer');
         db.talk = { key, secs: out.sections, at: Date.now() }; save();
         showClaude(out.sections);
       } catch (e) {
-        toast('Claude could not answer now. The phone\'s version is still here', 2600);
+        toast(e && e.name === 'AbortError' ? 'Claude is taking too long. The phone\'s version is still here' : 'Claude could not answer now. The phone\'s version is still here', 2600);
         claude.textContent = 'Write it with Claude';
       } finally { busy = false; claude.disabled = false; }
     }
@@ -4032,7 +4042,7 @@
     if (!force && db.nextSession && Date.now() - db.nextSession.at < SESSION_EVERY) return;
     sessionAsking = true;
     try {
-      const res = await fetch(`${HUB}/api/talk/${code}/next`);
+      const res = await fetchLimit(`${HUB}/api/talk/${code}/next`, {}, CIRCLE_MS);
       if (!res.ok) return;
       const d = await res.json();
       const ok = (n) => n && typeof n.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(n.date) && (!n.time || /^\d{2}:\d{2}$/.test(n.time));
@@ -4197,7 +4207,7 @@
     return out;
   }
   async function syncOne(c) {
-    const res = await fetch(CIRCLE_API + c.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id, name: c.name, place: getPlace(), days: myDays(), status: wordTo().includes(c.code) ? myStatus() : '', statusDay: todayKey() }) });
+    const res = await fetchLimit(CIRCLE_API + c.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id, name: c.name, place: getPlace(), days: myDays(), status: wordTo().includes(c.code) ? myStatus() : '', statusDay: todayKey() }) }, CIRCLE_MS);
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     c.members = (data.members || []).filter((m) => m.id !== c.id); c.seen = Date.now();
@@ -4290,7 +4300,7 @@
     closeCheer();
     const c = circles().find((x) => x.code === m.circle); if (!c) return;
     try {
-      const res = await fetch(CIRCLE_API.replace('/api/circle/', '/api/cheer/') + c.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id, to: m.id, word: i, day: todayKey() }) });
+      const res = await fetchLimit(CIRCLE_API.replace('/api/circle/', '/api/cheer/') + c.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id, to: m.id, word: i, day: todayKey() }) }, CIRCLE_MS);
       if (!res.ok) throw new Error(res.status);
       if (!db.cheersSent || db.cheersSent.day !== todayKey()) db.cheersSent = { day: todayKey(), to: {} };
       db.cheersSent.to[cheerKey(m)] = i; save();
@@ -4358,10 +4368,10 @@
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription()
       || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC) });
-    const out = await Promise.all(cs.map((c) => fetch(PUSH_API + c.code, {
+    const out = await Promise.all(cs.map((c) => fetchLimit(PUSH_API + c.code, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: c.id, sub: sub.toJSON(), tz: myZone() }),
-    })));
+    }, CIRCLE_MS)));
     if (out.some((r) => !r.ok)) throw new Error('push');
   }
   async function checkinSubscribe() {
@@ -4372,7 +4382,7 @@
     return true;
   }
   function pushForget(c) {
-    return fetch(PUSH_API + c.code, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id }) }).catch(() => {});
+    return fetchLimit(PUSH_API + c.code, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id }) }, CIRCLE_MS).catch(() => {});
   }
   async function checkinUnsubscribe() {
     try {
@@ -4470,7 +4480,7 @@
     if (!confirm(`Leave ${circles().length > 1 ? c.code : 'the circle'}? Your faces disappear for the others there.`)) return;
     const was = db.circles; db.circles = db.circles.filter((x) => x !== c);
     if (!save()) { db.circles = was; toast(NOT_SAVED, 3200); return; }   // stored first, so the Worker is only told once the phone has let go
-    try { await fetch(CIRCLE_API + c.code, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id }) }); } catch (e) {}   // takes the push subscription too
+    try { await fetchLimit(CIRCLE_API + c.code, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id }) }, CIRCLE_MS); } catch (e) {}   // takes the push subscription too
     if (!circles().length && db.checkins.on) { await checkinUnsubscribe(); db.checkins.on = false; }
     save(); renderCircleCard(); renderCircle(); toast('Left ' + c.code);
   }
