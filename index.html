@@ -68,6 +68,23 @@
   .pill { position: relative; display: inline-flex; align-items: center; font: inherit; font-size: 13px; line-height: 1; padding: 7px 12px; border-radius: 999px; background: var(--chip); color: var(--muted); border: 0; margin-top: 8px; }
   .pill.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .pill::after, #strip .chip::after { content: ""; position: absolute; inset: -9px -4px; }   /* 44 px hit area, same look (I6) */
+  #strip .chip::after { bottom: -11px; }   /* the strip clips its chips, so the room is made below them (see #strip) */
+  /* More 44 px hit areas, same look (Feeling 76): each is an invisible ::after on the control and stops short of its neighbours. */
+  #rain-toggle::after { content: ""; position: absolute; inset: -3px; }
+  .headbtns::after { content: ""; position: absolute; top: -2px; right: 44px; width: 44px; height: 44px; }   /* the closed place pill clips whatever is inside it, so its 2 px rim lives here: a tap on it opens the pill (see placePill) */
+  .bring { position: relative; }
+  .bring::after { content: ""; position: absolute; inset: -2px 0 -10px; }
+  .mnav, .dayhead, .entry .moods button { position: relative; }
+  .mnav::after, .entry .moods button::after { content: ""; position: absolute; inset: -2px; }
+  .entry .moods button.on::after { inset: -.37px; }   /* the picked face is drawn 8% larger, and its hit area with it: 40.74 x 1.08 = 44 */
+  .dayhead::after { content: ""; position: absolute; inset: -7px 0 0; }
+  /* These two sit on part-pixels, where position: relative would redraw their edges a shade differently. Their ::after has a
+     set size and no offsets, so it lands on the middle of the button (they are flex boxes that centre what is inside). */
+  .btn.small::after { content: ""; position: absolute; width: 54px; height: 44px; }
+  .mcell::after { content: ""; position: absolute; width: 44px; height: 48px; }
+  .seg.compact button::after { content: ""; position: absolute; inset: -6.5px 0; }
+  .switch::after { content: ""; position: absolute; inset: -7px 0; }
+  .sheet .done::after { content: ""; position: absolute; inset: -2px 0; }
 
   #rain-toggle { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 20px; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--glass); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); border: 1px solid var(--glass-line); color: var(--muted); opacity: .75; z-index: 3; position: relative; }
   #rain-toggle svg { width: 22px; height: 22px; }
@@ -181,7 +198,7 @@
   .saverow.open ~ .wordto.multi { display: flex; }
   .wordto > span { font-size: 13px; color: var(--muted); margin-right: 2px; }
   .wordto button { font: inherit; font-size: 13px; font-weight: 500; min-height: 32px; padding: 4px 12px 4px 8px; border-radius: 16px; border: 1px solid var(--glass-line); background: var(--glass); color: var(--muted); display: inline-flex; align-items: center; gap: 6px; -webkit-tap-highlight-color: transparent; position: relative; }
-  .wordto button::after { content: ""; position: absolute; inset: -6px -2px; }
+  .wordto button::after { content: ""; position: absolute; inset: -7px -2px; }
   .wordto button i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
   .wordto button[aria-pressed="true"] { color: var(--ink); border-color: var(--accent); }
   .wordto button[aria-pressed="true"] i { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--card); }
@@ -205,7 +222,7 @@
   #earlier { gap: 6px; padding: 5px 12px 5px 6px; background: var(--glass); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: inset 0 0 0 1px var(--glass-line); font-weight: 500; }
   #earlier.plain { padding-left: 12px; }
   #earlier .face { flex: none; }
-  #strip { display: flex; gap: 6px; min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; padding: 6px 14px 6px 0; margin: -6px 0; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); }
+  #strip { display: flex; gap: 6px; min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; padding: 6px 14px 10px 0; margin: -6px 0 -10px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); }
   #strip::-webkit-scrollbar { display: none; }
   #strip:empty { display: none; }
   #strip .chip { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 14px; background: var(--glass); border: 1px solid var(--glass-line); font-size: 13px; font-weight: 500; color: var(--ink); white-space: nowrap; }
@@ -4121,6 +4138,13 @@
     if (!placePill.classList.contains('open')) { placePill.classList.add('open'); return; }
     placePill.classList.remove('open'); setPlace(b.dataset.p);
   }));
+  // The closed pill is 40 px and clips its own button. A tap on its border or on the 2 px around it (.headbtns::after) opens it too.
+  placePill.parentElement.addEventListener('click', (e) => {
+    if ((e.target !== e.currentTarget && e.target !== placePill) || placePill.classList.contains('open')) return;
+    const r = placePill.getBoundingClientRect();
+    if (e.clientX < r.left - 2 || e.clientX > r.right + 2 || e.clientY < r.top - 2 || e.clientY > r.bottom + 2) return;
+    e.stopPropagation(); placePill.classList.add('open');
+  });
   document.addEventListener('click', () => placePill.classList.remove('open'));
   renderPlaceRows();
   function placeMark(p) {
