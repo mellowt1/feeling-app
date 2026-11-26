@@ -4824,6 +4824,25 @@
     if (!document.body.classList.contains('dock')) return;
     document.body.classList.add('refocus');
   }
+  // ---------- the screen stays on while you breathe (Feeling 76) ----------
+  // Ten breaths are two minutes without a touch, and a phone that locks in the middle ends the sit. The screen lock is
+  // asked for on the way in and given back on the way out. The phone takes it away when the app is hidden, so coming back
+  // while still sitting asks again. Where it is not supported or not allowed, nothing happens.
+  let screenLock = null, lockAsking = false;
+  async function holdScreen() {
+    if (screenLock || lockAsking || document.hidden || !navigator.wakeLock || !navigator.wakeLock.request) return;
+    lockAsking = true;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      if (!document.body.classList.contains('dock')) lock.release().catch(() => {});   // left while it was being asked for
+      else { screenLock = lock; lock.addEventListener('release', () => { if (screenLock === lock) screenLock = null; }); }
+    } catch (e) {}
+    lockAsking = false;
+  }
+  function letScreenGo() {
+    const lock = screenLock; screenLock = null;
+    try { if (lock) lock.release().catch(() => {}); } catch (e) {}
+  }
   function enterDock() {
     if (document.body.classList.contains('dock')) return;
     textEl.blur();
@@ -4835,6 +4854,7 @@
     setSlow(false);
     breathTimers.push(setTimeout(breathTick, 800));
     if (soundOn) startSea();
+    holdScreen();
   }
   function exitDock() {
     if (!document.body.classList.contains('dock')) return;
@@ -4844,6 +4864,7 @@
     breathTimers.forEach(clearTimeout); breathTimers = [];
     refocusText.value = ''; refocusText.blur();
     stopSea();
+    letScreenGo();
   }
   refocus.addEventListener('submit', (ev) => {
     ev.preventDefault();
@@ -4886,7 +4907,7 @@
   document.addEventListener('touchcancel', cancelPress, { passive: true });
   document.addEventListener('scroll', () => cancelPress(), true);
   document.addEventListener('click', (ev) => {
-    if (pressEntered) { pressEntered = false; ev.preventDefault(); ev.stopPropagation(); return; }   // however long the press was held
+    if (pressEntered) { pressEntered = false; ev.preventDefault(); ev.stopPropagation(); if (document.body.classList.contains('dock')) holdScreen(); return; }   // however long the press was held; a phone that wants a touch before it gives the screen lock gets it here
     if (!document.body.classList.contains('dock')) return;
     if (Date.now() - dockSince < 600 || Date.now() - slowJustToggled < 600) return;
     if (ev.target.closest('.dock-sound, .refocus')) return;
@@ -4905,7 +4926,7 @@
     }
   } catch (e) {}
   document.addEventListener('placechange', () => { dockHint.textContent = HINTS[place()]; updateLayers(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) exitDock(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) exitDock(); else if (document.body.classList.contains('dock')) holdScreen(); });
   document.addEventListener('contextmenu', (ev) => { if (pressTimer || document.body.classList.contains('dock')) ev.preventDefault(); });
 })();
 </script>
