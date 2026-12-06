@@ -40,6 +40,13 @@
   html.settling :is(.waves, .waves-faint, #bottles, .wind, div.rain) { opacity: 0 !important; }   /* launch veil, see the Scene restart script */
   html.reveal :is(.waves, .waves-faint, #bottles, .wind, div.rain) { transition: opacity .8s ease !important; }
   :root { --vgap: 0px; }   /* set by the launch-viewport script: screen height minus window height when iOS opens the app short */
+  /* motion kit, shared with Paul's other apps (Feeling 77): one curve, four timings, nothing overshoots. Buttons, chips, sheets,
+     toasts, tabs and the face row run on these; the places, their creatures, the water and the breathing keep their own timing.
+     --ease-out is for stroke draws only. Under Reduce Motion the timings shrink to 150 ms and only opacity and colour move. */
+  :root { --ease: cubic-bezier(.32,.72,0,1); --ease-out: cubic-bezier(.23,1,.32,1); --t-press: 120ms; --t-exit: 200ms; --t-move: 300ms; --t-sheet: 450ms; }
+  /* a press: every button and chip gives a little under the finger */
+  .btn, .pill, #strip button.chip, #word, .tilebtn, .searchbtn, .mnav, .round, .wordto button, nav button { transition: transform var(--t-press) var(--ease); }
+  :is(.btn, .pill, #strip button.chip, #word, #rain-toggle, .tilebtn, .searchbtn, .mnav, .round, .wordto button, nav button):active:not(:disabled) { transform: scale(.97); }
   html { height: 100%; background: var(--sky-horizon); }   /* no overflow clip on html: it propagates to the viewport and on iOS clipped every fixed layer at the short launch viewport (Feeling 57) */
   /* installed on iOS with a translucent status bar, 100% and 100dvh are the screen minus the status bar; 100lvh is the whole screen */
   @media (display-mode: standalone) { html { height: 100lvh; } body { min-height: 100lvh; } }
@@ -52,13 +59,13 @@
   h1 { font-family: var(--serif); font-size: 36px; line-height: 1.2; margin: 0; font-weight: 300; letter-spacing: -0.01em; }
   .sub { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
 
-  /* tabs: the old pane goes quickly (140 ms), the new one rises 6 px over 260 ms (M2) */
-  section.pane { opacity: 0; transform: translateY(6px); transition: opacity .26s cubic-bezier(.2,.8,.2,1), transform .26s cubic-bezier(.2,.8,.2,1); }
+  /* tabs: the old pane fades on the exit timing (the kit curve has done 99% of it by the 140 ms swap), the new one rises 6 px over 300 ms (M2, Feeling 77) */
+  section.pane { opacity: 0; transform: translateY(6px); transition: opacity var(--t-move) var(--ease), transform var(--t-move) var(--ease); }
   section.pane.in { opacity: 1; transform: none; }
   #tab-today.away { position: fixed; inset: 0; opacity: 0; pointer-events: none; transition: none; }
   #tab-today.away > :not(.sky-breathe):not(.clouds):not(.orb):not(.waves):not(.rain):not(.wind):not(#bottles) { display: none; }
   #tab-today.away, #tab-today.away * { animation-play-state: paused !important; }
-  section.pane.out { opacity: 0; transform: none; transition-duration: .14s; transition-timing-function: ease-in; }
+  section.pane.out { opacity: 0; transform: none; transition-duration: var(--t-exit); }
 
   /* ---------- frosted surfaces ---------- */
   .frost { background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2); border: 1px solid var(--glass-line); box-shadow: 0 10px 30px rgba(20,30,35,.07); }
@@ -91,7 +98,7 @@
   /* place pill: shows the mark of where you sit; tap and it grows left with all three */
   .headbtns { position: relative; flex: 0 0 40px; height: 40px; display: flex; justify-content: flex-end; }
   #place-pill { position: absolute; right: 46px; top: 0; height: 40px; display: flex; border-radius: 20px; background: var(--glass); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); border: 1px solid var(--glass-line); z-index: 4; overflow: hidden; }
-  #place-pill button { width: 38px; height: 38px; padding: 0; border: 0; background: none; color: var(--muted); opacity: .6; display: flex; align-items: center; justify-content: center; transition: width .35s ease, opacity .3s ease; position: relative; }
+  #place-pill button { width: 38px; height: 38px; padding: 0; border: 0; background: none; color: var(--muted); opacity: .6; display: flex; align-items: center; justify-content: center; transition: width var(--t-move) var(--ease), opacity var(--t-move) var(--ease); position: relative; }
   #place-pill button svg { width: 20px; height: 15px; fill: currentColor; flex: 0 0 auto; }
   #place-pill button.on { color: var(--accent); opacity: 1; }
   #place-pill:not(.open) button:not(.on) { width: 0; opacity: 0; pointer-events: none; }
@@ -101,7 +108,8 @@
   #place-pill.open button::before { content: attr(aria-label); order: 2; font-size: 15px; color: var(--ink); }
   #place-pill.open button.on::before { color: var(--accent); font-weight: 600; }
   #place-pill.open button.on::after { content: ""; order: 3; margin-left: auto; width: 6px; height: 6px; border-radius: 3px; background: var(--accent); }
-  .headrow h1, #rain-toggle { transition: opacity .25s ease; }
+  .headrow h1 { transition: opacity var(--t-move) var(--ease); }
+  #rain-toggle { transition: opacity var(--t-move) var(--ease), transform var(--t-press) var(--ease); }
   .headrow:has(#place-pill.open) h1, #place-pill.open ~ * { opacity: .35; }
   body.swap .waves, body.swap .waves-faint { opacity: 0; }
   #rain-toggle.on { opacity: 1; color: var(--accent); }
@@ -120,8 +128,8 @@
   .entry-glass.typed .bring { display: inline-flex; }
   .flagmark { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
   /* the next session from the to-do list, from the day before: who and when, what you flagged; tap = talk points (Feeling 73) */
-  .session-card { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 16px; padding: 11px 16px; border-radius: 18px; font: inherit; font-size: 14px; line-height: 20px; color: var(--ink); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .14s; }
-  .session-card:active { transform: scale(.98); }
+  .session-card { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 16px; padding: 11px 16px; border-radius: 18px; font: inherit; font-size: 14px; line-height: 20px; color: var(--ink); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--t-press) var(--ease); }
+  .session-card:active { transform: scale(.97); }
   .session-card.hidden { display: none; }
   .session-card svg { width: 15px; height: 15px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .session-card.flagged .cloth { fill: var(--accent); }
@@ -130,12 +138,13 @@
   .session-card .sc-what::after { content: "›"; margin-left: 6px; }
   .session-card + .entry-glass { margin-top: 10px; }
   /* saving: the words you wrote rise 8 px and fade, a ring spreads on the water, the Earlier chip slides in (M6) */
-  .sent-ghost { position: absolute; left: 0; right: 0; top: 0; padding: 18px 20px 6px; font-size: 17px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow: hidden; overflow-wrap: anywhere; pointer-events: none; animation: sentUp .45s ease-in 1 both; }
+  .sent-ghost { position: absolute; left: 0; right: 0; top: 0; padding: 18px 20px 6px; font-size: 17px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow: hidden; overflow-wrap: anywhere; pointer-events: none; animation: sentUp var(--t-sheet) var(--ease) 1 both; }
   @keyframes sentUp { to { opacity: 0; transform: translateY(-8px); } }
   @keyframes fadeOut { to { opacity: 0; } }
   .save-ring { position: fixed; left: 50%; bottom: calc(18vh - var(--vgap)); width: 60px; height: 14px; margin-left: -30px; border: 1px solid var(--glare, #fff); border-radius: 50%; animation: bottleRing 1.2s ease-out 1 both; pointer-events: none; z-index: 1; }
-  #earlier.pop { animation: chipIn .4s cubic-bezier(.34,1.56,.64,1) 1; }
-  @keyframes chipIn { from { opacity: 0; transform: translateX(-6px) scale(.9); } }
+  #earlier.pop { animation: chipIn var(--t-move) var(--ease) 1; }   /* slides in from 6 px, no bounce (Feeling 77 kit) */
+  @keyframes chipIn { from { opacity: 0; transform: translateX(-6px) scale(.97); } }
+  @keyframes chipFade { from { opacity: 0; } }
   
 
   .voice { display: flex; flex-direction: column; align-items: center; margin-top: 16px; }
@@ -144,8 +153,8 @@
   .mic-wrap::before { width: 100px; height: 100px; margin: -50px 0 0 -50px; border: 1px solid rgba(var(--accent-rgb),.24); }
   .mic-wrap::after { width: 124px; height: 124px; margin: -62px 0 0 -62px; background: rgba(var(--accent-rgb),.12); filter: blur(8px); z-index: -1; animation: halo 10s ease-in-out infinite alternate; }
   @keyframes halo { from { transform: scale(.94); opacity: .7; } to { transform: scale(1.04); opacity: 1; } }
-  .mic { position: relative; z-index: 1; width: 80px; height: 80px; border-radius: 40px; border: 0; padding: 0; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 24px rgba(var(--accent-rgb),.28); transition: transform .15s; }
-  .mic:active { transform: scale(.96); }
+  .mic { position: relative; z-index: 1; width: 80px; height: 80px; border-radius: 40px; border: 0; padding: 0; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 24px rgba(var(--accent-rgb),.28); transition: transform var(--t-press) var(--ease); }
+  .mic:active { transform: scale(.97); }
   .mic svg { width: 32px; height: 32px; }
   .ring { position: absolute; left: 50%; top: 50%; width: 80px; height: 80px; margin: -40px 0 0 -40px; border-radius: 50%; border: 1.5px solid var(--accent); opacity: 0; pointer-events: none; }
   body.listening .ring { animation: ringOut 3s ease-out infinite; }
@@ -156,9 +165,9 @@
 
 
   .moods { display: flex; justify-content: space-between; gap: 6px; margin: 14px 0 0; }
-  .moods button { flex: 0 0 auto; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; padding: 0; background: transparent; border: 0; border-radius: 50%; transition: transform .36s cubic-bezier(.34,1.56,.64,1), opacity .25s ease, box-shadow .2s ease; }
+  .moods button { flex: 0 0 auto; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; padding: 0; background: transparent; border: 0; border-radius: 50%; transition: transform var(--t-move) var(--ease), opacity var(--t-move) var(--ease), box-shadow var(--t-exit) var(--ease); }   /* the picked face grows 8% and settles, no bounce (Feeling 77 kit) */
   .moods button svg { width: 50px; height: 50px; }
-  .moods button:active { transform: scale(.92); }
+  .moods button:active { transform: scale(.97); transition-duration: var(--t-press); }
   .moods button.on { transform: scale(1.08); box-shadow: 0 0 0 2px var(--accent); }
   .moods:has(.on) button:not(.on) { opacity: .5; }   /* the picked face stands out without more colour (M3) */
   .moods button:focus-visible, nav button:focus-visible { outline-offset: -2px; }
@@ -183,7 +192,7 @@
   .btn:disabled { opacity: .35; }
   .btn svg { width: 18px; height: 18px; }
   .btn.ghost { background: var(--glass); color: var(--accent); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 10px 30px rgba(20,30,35,.07); }
-  #save { min-height: 54px; border-radius: 27px; transition: background .4s, color .4s, opacity .4s; }
+  #save { min-height: 54px; border-radius: 27px; transition: background-color var(--t-move) var(--ease), color var(--t-move) var(--ease), opacity var(--t-move) var(--ease), transform var(--t-press) var(--ease); }
   /* status: a few words for the circle, beside Save. Hidden when you are not in a circle. */
   .saverow { display: flex; gap: 8px; margin-top: 18px; align-items: stretch; }
   .saverow #save { flex: 0 0 112px; width: auto; }
@@ -233,8 +242,8 @@
   #strip button.chip { font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   #strip .chip .sent { font-size: 10px; margin-left: -2px; }
   /* cheers: four set words under a friend's chip (Feeling 66) */
-  #cheer-pop { position: fixed; z-index: 60; width: 220px; display: flex; flex-direction: column; padding: 6px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 14px 34px rgba(20,30,35,.16); opacity: 0; transform: translateY(-4px); transition: opacity .18s ease, transform .18s ease; pointer-events: none; }
-  #cheer-pop.in { opacity: 1; transform: none; pointer-events: auto; }
+  #cheer-pop { position: fixed; z-index: 60; width: 220px; display: flex; flex-direction: column; padding: 6px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 14px 34px rgba(20,30,35,.16); opacity: 0; transform: translateY(-4px); transition: opacity var(--t-exit) var(--ease), transform var(--t-exit) var(--ease); pointer-events: none; }
+  #cheer-pop.in { opacity: 1; transform: none; pointer-events: auto; transition-duration: var(--t-move); }
   #cheer-pop .to { font-size: 12px; color: var(--muted); padding: 4px 10px 4px; }
   #cheer-pop button { font: inherit; font-size: 15px; text-align: left; color: var(--ink); background: none; border: 0; border-radius: 12px; padding: 10px; min-height: 44px; -webkit-tap-highlight-color: transparent; }
   #cheer-pop button:active, #cheer-pop button.on { background: var(--track); }
@@ -362,7 +371,7 @@
   .search input:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 
   .seg { position: relative; display: flex; background: var(--track); border-radius: 12px; padding: 2px; margin-top: 14px; }
-  .seg .thumb { position: absolute; top: 2px; bottom: 2px; left: 2px; border-radius: 10px; background: var(--glass-strong); box-shadow: 0 1px 3px rgba(0,0,0,.10); transition: transform .25s ease, width .25s ease; }
+  .seg .thumb { position: absolute; top: 2px; bottom: 2px; left: 2px; border-radius: 10px; background: var(--glass-strong); box-shadow: 0 1px 3px rgba(0,0,0,.10); transition: transform var(--t-move) var(--ease), width var(--t-move) var(--ease); }
   .seg button { position: relative; z-index: 1; flex: 1; background: none; border: 0; font: inherit; font-size: 14px; font-weight: 500; color: var(--ink); opacity: .72; padding: 12px 4px; min-height: 46px; border-radius: 10px; }
   .seg button.on { opacity: 1; font-weight: 600; }
   .seg.compact button { min-height: 28px; padding: 6px 2px; font-size: 12px; white-space: nowrap; }
@@ -409,6 +418,7 @@
   .summary .round svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .tilebtn { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; border-radius: 22px; padding: 12px 14px; font: inherit; color: var(--ink); text-align: left; }
+  .tilebtn { transition: transform var(--t-press) var(--ease), background-color var(--t-press) var(--ease); }
   .tilebtn:active { background: var(--glass-strong); }
   .tilebtn .tile { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
   .tilebtn .tile svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -487,7 +497,7 @@
   .list .item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 16px; min-height: 52px; background: none; border: 0; font: inherit; font-size: 15px; font-weight: 500; color: var(--ink); text-align: left; }
   .list button.item:active { background: var(--track); }
   .list .item.danger { color: var(--danger); }
-  .list .tile { flex: 0 0 30px; width: 30px; height: 30px; border-radius: 8px; background: var(--accent); display: flex; align-items: center; justify-content: center; color: var(--accent-ink); transition: background .25s; }
+  .list .tile { flex: 0 0 30px; width: 30px; height: 30px; border-radius: 8px; background: var(--accent); display: flex; align-items: center; justify-content: center; color: var(--accent-ink); transition: background-color var(--t-move) var(--ease); }
   .list .tile.muted { background: var(--muted); color: var(--card); }
   .list .tile.danger { background: var(--danger); }
   .list .tile svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -495,7 +505,7 @@
   .list .lbl { flex: 1; min-width: 0; }
   .list .val { color: var(--muted); font-weight: 400; }
   .list .chev { width: 8px; height: 14px; fill: none; stroke: var(--muted); stroke-opacity: .7; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
-  .list .check { width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .2s; }
+  .list .check { width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity var(--t-exit) var(--ease); }
   .list .item.on .check { opacity: 1; }
   .list .sub { padding: 4px 16px 14px; }
   .list .sub .seg { margin-top: 0; }
@@ -503,8 +513,8 @@
   input.field { width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 11px 14px; outline: none; margin-bottom: 8px; }
   input.field:focus { border-color: var(--accent); }
   /* ---------- the switch, iOS-shaped ---------- */
-  .switch { flex: 0 0 auto; width: 51px; height: 31px; border-radius: 16px; border: 0; padding: 0; background: var(--track); transition: background .25s ease; position: relative; }
-  .switch i { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #FFF; box-shadow: 0 1px 3px rgba(0,0,0,.14); transition: transform .25s ease; }
+  .switch { flex: 0 0 auto; width: 51px; height: 31px; border-radius: 16px; border: 0; padding: 0; background: var(--track); transition: background-color var(--t-move) var(--ease); position: relative; }
+  .switch i { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #FFF; box-shadow: 0 1px 3px rgba(0,0,0,.14); transition: transform var(--t-move) var(--ease); }
   .switch[aria-checked="true"] { background: var(--accent); }
   .switch[aria-checked="true"] i { transform: translateX(20px); }
   .switch[disabled] { opacity: .45; }
@@ -527,10 +537,10 @@
 
   /* ---------- day sheet ---------- */
   .sheet { position: fixed; inset: 0; bottom: calc(0px - var(--vgap)); z-index: 10; }
-  .sheet .backdrop { position: absolute; inset: 0; background: rgba(20,26,29,0.35); opacity: 0; transition: opacity .3s ease-out; }
-  .sheet.in .backdrop { opacity: 1; }
-  .sheet .panel { position: absolute; left: 0; right: 0; bottom: 0; max-height: 92dvh; overflow: auto; -webkit-overflow-scrolling: touch; background: var(--card); border-radius: 28px 28px 0 0; padding: 8px 24px calc(24px + env(safe-area-inset-bottom)); transform: translateY(100%); transition: transform .28s cubic-bezier(.4,0,1,1); overscroll-behavior: contain; box-shadow: 0 -8px 30px rgba(0,0,0,.12); }
-  .sheet.in .panel { transform: translateY(0); transition: transform .42s cubic-bezier(.32,.72,0,1); }   /* opens on the iOS sheet curve, closes quicker (M5) */
+  .sheet .backdrop { position: absolute; inset: 0; background: rgba(20,26,29,0.35); opacity: 0; transition: opacity var(--t-exit) var(--ease); }
+  .sheet.in .backdrop { opacity: 1; transition-duration: var(--t-sheet); }
+  .sheet .panel { position: absolute; left: 0; right: 0; bottom: 0; max-height: 92dvh; overflow: auto; -webkit-overflow-scrolling: touch; background: var(--card); border-radius: 28px 28px 0 0; padding: 8px 24px calc(24px + env(safe-area-inset-bottom)); transform: translateY(100%); transition: transform var(--t-exit) var(--ease); overscroll-behavior: contain; box-shadow: 0 -8px 30px rgba(0,0,0,.12); }
+  .sheet.in .panel { transform: translateY(0); transition: transform var(--t-sheet) var(--ease); }   /* opens over 450 ms on the kit curve (the iOS sheet curve), goes in 200 ms (M5, Feeling 77) */
   .grabber { width: 58px; height: 4px; border-radius: 2px; background: var(--line); margin: 8px auto 16px; }
   .sheet .done { position: absolute; top: 18px; right: 20px; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; color: var(--accent); padding: 8px 4px; }
   .sheet h2 { font-family: var(--serif); font-size: 28px; font-weight: 600; margin: 0; }
@@ -547,8 +557,8 @@
   .tl-axis span { position: absolute; transform: translateX(-50%); }
   .sheet .sheetday { background: var(--glass-strong); border: 1px solid var(--glass-line); box-shadow: 0 10px 30px rgba(20,30,35,.06); margin-bottom: 8px; }
 
-  .toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom) - var(--vgap)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
-  .toast.show { opacity: 1; }
+  .toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom) - var(--vgap)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity var(--t-exit) var(--ease); pointer-events: none; z-index: 20; }
+  .toast.show { opacity: 1; transition-duration: var(--t-move); }
 
   /* ---------- waves and scene (preserved) ---------- */
   .waves { position: fixed; left: 0; right: 0; bottom: calc(0px - var(--vgap)); height: calc(28vh + var(--tide, 0px)); pointer-events: none; z-index: 0; overflow: hidden; transition: transform 2.5s ease-out; }
@@ -1366,14 +1376,18 @@
     .sky-breathe { opacity: 0.2; }
     .orb { transform: none; }
     .waves, .seg .thumb { transition: none !important; }
-    /* UI motion: slides become short crossfades (M7) */
-    .sheet .panel { transform: none !important; opacity: 0; transition: opacity .2s ease !important; }
+    /* UI motion: slides become short crossfades (M7). The kit's timings shrink to 150 ms and only opacity and colour move (Feeling 77) */
+    :root { --t-press: 150ms; --t-exit: 150ms; --t-move: 150ms; --t-sheet: 150ms; }
+    .sheet .panel { transform: none !important; opacity: 0; transition: opacity var(--t-exit) var(--ease) !important; }
     .sheet.in .panel { opacity: 1; }
-    .sheet .backdrop { transition-duration: .2s; }
     section.pane { transform: none !important; }
     .moods button, .moods button.on, .moods button:active { transform: none; }
+    :is(.btn, .pill, #strip button.chip, #word, #rain-toggle, .tilebtn, .searchbtn, .mnav, .round, .wordto button, nav button, .mic, .session-card):active:not(:disabled) { transform: none; }
+    #cheer-pop, #cheer-pop.in { transform: none; }
+    .switch i { transition: none; }
+    #place-pill button { transition: opacity var(--t-move) var(--ease); }
     .sent-ghost { animation-name: fadeOut; }
-    #earlier.pop { animation: none; }
+    #earlier.pop { animation-name: chipFade; }
     .save-ring { display: none; }
     :root { transition: none; }
     body.listening .waves { transform: none; }
@@ -3696,7 +3710,7 @@
     if (!sheetEl) { if (!silent) sheetDay = null; return; }
     const w = sheetEl; sheetEl = null; if (!silent) sheetDay = null;
     w.classList.remove('in');
-    setTimeout(() => w.remove(), silent ? 0 : 320);
+    setTimeout(() => w.remove(), silent ? 0 : 240);   // the exit runs 200 ms (--t-exit)
   }
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && sheetEl) closeSheet(); });
 
@@ -3726,7 +3740,7 @@
   // the circle lives in a sheet behind its tile
   const circleSheet = $('#circle-sheet'); let circleSheetT;
   function openCircleSheet() { clearTimeout(circleSheetT); circleSheet.classList.remove('hidden'); requestAnimationFrame(() => requestAnimationFrame(() => circleSheet.classList.add('in'))); }
-  function closeCircleSheet() { circleSheet.classList.remove('in'); circleSheetT = setTimeout(() => circleSheet.classList.add('hidden'), 500); }
+  function closeCircleSheet() { circleSheet.classList.remove('in'); circleSheetT = setTimeout(() => circleSheet.classList.add('hidden'), 240); }   // after the 200 ms exit
   $('#circle-tile').addEventListener('click', openCircleSheet);
   $('#circle-done').addEventListener('click', closeCircleSheet);
   circleSheet.querySelector('.backdrop').addEventListener('click', closeCircleSheet);
@@ -4923,6 +4937,7 @@
     clearTimeout(pressTimer); pressTimer = null;
   };
   document.addEventListener('pointermove', cancelPress);
+  document.addEventListener('touchstart', () => {}, { passive: true });   // iOS only shows :active presses on a page that listens for touchstart (Feeling 77)
   document.addEventListener('pointerup', cancelPress);
   // iOS sends pointercancel the moment it suspects a scroll, even for a still finger, so the press listens to the touch events instead
   document.addEventListener('pointercancel', (ev) => { if (ev.pointerType !== 'touch') cancelPress(ev); });
