@@ -36,20 +36,22 @@ self.addEventListener('fetch', (e) => {
   );
 });
 
-// Check-ins: one line when someone in the circle puts up a face.
+// Check-ins: one line when someone in the circle puts up a face. The evening nudge ("How was today?", Feeling 77)
+// keeps its own tag so it never replaces a friend's check-in.
 self.addEventListener('push', (e) => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch (err) {}
   const title = data.title || 'How are you feeling?';
-  const options = { icon: './icon-180.png', badge: './icon-180.png', tag: 'checkin', data: { url: './' } };
+  const options = { icon: './icon-180.png', badge: './icon-180.png', tag: data.tag === 'evening' ? 'evening' : 'checkin', data: { url: './' } };
   if (data.body) options.body = data.body;
   e.waitUntil(self.registration.showNotification(title, options));
 });
 
+// A tap opens Feeling on Today: a fresh window starts there; an open one is told to go there (it may sit on Export).
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    for (const c of list) if ('focus' in c) return c.focus();
+    for (const c of list) if ('focus' in c) { c.postMessage({ open: 'today' }); return c.focus(); }
     return self.clients.openWindow('./');
   }));
 });

@@ -503,6 +503,7 @@
   .list .tile svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .list .tile svg.mark { fill: currentColor; stroke: none; width: 16px; height: 12px; }
   .list .lbl { flex: 1; min-width: 0; }
+  .list .lbl small { display: block; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--muted); text-wrap: balance; }   /* a second line under a setting (Evening nudge) */
   .list .val { color: var(--muted); font-weight: 400; }
   .list .chev { width: 8px; height: 14px; fill: none; stroke: var(--muted); stroke-opacity: .7; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
   .list .check { width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity var(--t-exit) var(--ease); }
@@ -3164,6 +3165,7 @@
       <div id="circle-lists"></div>
       <div class="list frost hidden" id="checkin-list">
         <div class="item"><span class="tile"><svg viewBox="0 0 16 16"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 2H3zM6.5 14.5a1.5 1.5 0 0 0 3 0"/></svg></span><span class="lbl">Check-ins</span><button class="switch" id="checkin-switch" type="button" role="switch" aria-checked="false" aria-label="Check-ins"><i></i></button></div>
+        <div class="item" id="evening-item"><span class="tile"><svg viewBox="0 0 16 16"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/></svg></span><span class="lbl">Evening nudge<small>21:00, only if you haven’t checked in</small></span><button class="switch" id="evening-switch" type="button" role="switch" aria-checked="false" aria-label="Evening nudge, at 21:00 only if you haven’t checked in"><i></i></button></div>
       </div>
       <p class="foot" id="checkin-note"></p>
       <button class="btn ghost mid hidden" id="circle-add" type="button">Join another circle</button>
@@ -4372,12 +4374,13 @@
     else cap.textContent = seen && Date.now() - seen > 10 * 60e3 ? `Last 7 days · last seen ${fmtTime(seen)}` : 'Last 7 days · today on the right';
   }
   // ---------- check-ins ----------
-  // The only time the app speaks first: when someone in one of your circles puts up a face,
-  // the Worker sends one line to the others. Off until you switch it on; one switch for all
-  // your circles. On iPhone that needs Feeling on the Home Screen.
+  // The app speaks first only when someone in one of your circles puts up a face: the Worker sends
+  // one line to the others. Off until you switch it on; one switch for all your circles. On iPhone
+  // that needs Feeling on the Home Screen. With check-ins on, the evening nudge (Feeling 77, its own
+  // switch, db.checkins.evening) adds one quiet "How was today?" at 21:00 on a day without a face.
   const PUSH_API = CIRCLE_API.replace('/api/circle/', '/api/push/');
   const VAPID_PUBLIC = 'BDqfal8edn-T3m3GTi9py-oPvoR9s6pklUCMf0ZXfVav8mbfeTt9rM7c-0tZ0qcVyuzjMIePcsnIVPNpImrrKw0';
-  const checkinSwitch = $('#checkin-switch'), checkinNote = $('#checkin-note');
+  const checkinSwitch = $('#checkin-switch'), checkinNote = $('#checkin-note'), eveningSwitch = $('#evening-switch');
   const pushable = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const iOS = /iP(hone|ad|od)/.test(navigator.platform || '') || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
@@ -4389,17 +4392,21 @@
     return out;
   }
   function checkinsOn() { return inCircle() && !!db.checkins.on; }
+  function eveningOn() { return checkinsOn() && !!db.checkins.evening; }
   function myZone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }
   function renderCheckins() {
     if (!inCircle()) return;
     const blocked = !pushable || (iOS && !standalone) || Notification.permission === 'denied';
     checkinSwitch.disabled = blocked;
     checkinSwitch.setAttribute('aria-checked', checkinsOn() && !blocked ? 'true' : 'false');
+    eveningSwitch.disabled = blocked || !checkinsOn();   // it rides on the check-ins subscription
+    eveningSwitch.setAttribute('aria-checked', eveningOn() && !blocked ? 'true' : 'false');
     checkinNote.textContent = !pushable ? 'This browser cannot send notifications.'
       : (iOS && !standalone) ? 'For check-ins on iPhone, add Feeling to the Home Screen first.'
       : Notification.permission === 'denied' ? 'Notifications are off for Feeling in Settings.'
-      : checkinsOn() ? 'Check-ins: one line when someone in your circles puts up a face, and nothing else, ever.'
-      : 'Check-ins: hear when someone in your circles puts up a face.';
+      : eveningOn() ? 'Check-ins: one line when someone in your circles puts up a face.'
+      : checkinsOn() ? 'Check-ins: one line when someone in your circles puts up a face, and nothing else.'
+      : 'Check-ins: hear when someone in your circles puts up a face. The evening nudge needs them on.';
   }
   // hand this phone's push subscription to one circle (or all of them)
   async function subscribeIn(cs) {
@@ -4408,7 +4415,7 @@
       || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC) });
     const out = await Promise.all(cs.map((c) => fetchLimit(PUSH_API + c.code, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: c.id, sub: sub.toJSON(), tz: myZone() }),
+      body: JSON.stringify({ id: c.id, sub: sub.toJSON(), tz: myZone(), evening: !!db.checkins.evening }),   // an older Worker ignores evening
     }, CIRCLE_MS)));
     if (out.some((r) => !r.ok)) throw new Error('push');
   }
@@ -4443,7 +4450,7 @@
     chip.addEventListener('click', async () => {
       if (needsHome) { k.askedHome = Date.now(); save(); toast('First add Feeling to the Home Screen: Share, then Add to Home Screen', 5000); renderStrip(); return; }
       chip.disabled = true;
-      try { if (await checkinSubscribe()) { k.on = true; save(); toast('Check-ins on'); } }
+      try { if (await checkinSubscribe()) { k.on = true; markSent(); toast('Check-ins on'); } }
       catch (e) { toast('Could not reach the circle'); }
       renderStrip(); renderCheckins();
     });
@@ -4456,7 +4463,7 @@
     try {
       if (turningOn) {
         const ok = await checkinSubscribe();
-        if (ok) { db.checkins.on = true; save(); toast('Check-ins on'); }
+        if (ok) { db.checkins.on = true; markSent(); toast('Check-ins on'); }
       } else {
         await checkinUnsubscribe();
         db.checkins.on = false; save();
@@ -4465,6 +4472,17 @@
     checkinSwitch.disabled = false;
     renderCheckins();
   });
+  eveningSwitch.addEventListener('click', async () => {
+    if (!checkinsOn() || eveningSwitch.disabled) return;
+    const was = !!db.checkins.evening;
+    db.checkins.evening = !was;
+    if (!save()) { db.checkins.evening = was; toast(NOT_SAVED, 3200); return; }
+    eveningSwitch.setAttribute('aria-checked', was ? 'false' : 'true'); eveningSwitch.disabled = true;
+    try { await subscribeIn(circles()); markSent(); if (!was) toast('Evening nudge on'); }
+    catch (e) { db.checkins.evening = was; save(); toast('Could not reach the circle'); }
+    renderCheckins();
+  });
+  function markSent() { db.checkins.tz = myZone(); db.checkins.sentDay = todayKey(); save(); }
   // the timezone rides along with the subscription so the Worker keeps check-ins for the morning; refresh it when you travel
   if (checkinsOn() && pushable && Notification.permission === 'granted' && db.checkins.tz !== myZone()) {
     subscribeIn(circles()).then(() => { db.checkins.tz = myZone(); save(); }).catch(() => {});
@@ -4507,7 +4525,7 @@
     if (!save()) { db.circles.pop(); toast(NOT_SAVED, 3200); return; }   // not stored: the circle never hears of it
     joinOpen = false; circleCode.value = '';
     renderCircleCard(); syncCircle();
-    if (checkinsOn() && pushable && Notification.permission === 'granted') subscribeIn([c]).catch(() => {});   // check-ins follow you into the new circle
+    if (checkinsOn() && pushable && Notification.permission === 'granted') subscribeIn([c]).catch(() => {});   // check-ins (and the evening nudge) follow you into the new circle
   });
   async function shareCircle(c) {
     const text = `Join my circle in Feeling. Open the app, go to Export → Circle, and enter the code ${c.code}. Only our faces are shared, never what we write. https://mellowt1.github.io/feeling-app/`;
@@ -4611,6 +4629,12 @@
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
       .then((reg) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }); })
       .catch(() => {});
+    // a tapped notification brings the app forward on Today (sw.js notificationclick), whatever tab or sheet was open
+    navigator.serviceWorker.addEventListener('message', (ev) => {
+      if (!ev.data || ev.data.open !== 'today') return;
+      closeSheet(); closeCheer(); if (!circleSheet.classList.contains('hidden')) closeCircleSheet();
+      showTab('today');
+    });
   }
 })();
 </script>
