@@ -4483,10 +4483,19 @@
     renderCheckins();
   });
   function markSent() { db.checkins.tz = myZone(); db.checkins.sentDay = todayKey(); save(); }
-  // the timezone rides along with the subscription so the Worker keeps check-ins for the morning; refresh it when you travel
-  if (checkinsOn() && pushable && Notification.permission === 'granted' && db.checkins.tz !== myZone()) {
-    subscribeIn(circles()).then(() => { db.checkins.tz = myZone(); save(); }).catch(() => {});
+  // Subscription health (Feeling 77): with check-ins on, send this phone's subscription again once a day when the app opens,
+  // and whenever the timezone changes, quietly and without a prompt (getSubscription, or subscribe again if the browser lost it;
+  // the permission is already granted). Before, it went out again only on a timezone change, so a subscription the Worker had
+  // dropped or let run out (60 days) never came back and check-ins went quiet on phones still in use.
+  let pushRefreshing = false;
+  function refreshPush() {
+    if (pushRefreshing || !checkinsOn() || !pushable || Notification.permission !== 'granted' || (iOS && !standalone)) return;
+    if (db.checkins.sentDay === todayKey() && db.checkins.tz === myZone()) return;
+    pushRefreshing = true;
+    subscribeIn(circles()).then(markSent, () => {}).finally(() => { pushRefreshing = false; });
   }
+  refreshPush();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPush(); });
 
   const CIRCLE_ICON = '<svg viewBox="0 0 16 16"><circle cx="6" cy="6" r="2.5"/><path d="M1.5 13.5a4.5 4.5 0 0 1 9 0"/><circle cx="11.5" cy="6.5" r="2"/><path d="M11 10.5a3.5 3.5 0 0 1 3.5 3.5"/></svg>';
   const SHARE_ICON = '<svg viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M5 11l-1 1a2.5 2.5 0 0 1-3.5-3.5l2-2A2.5 2.5 0 0 1 6 6M11 5l1-1a2.5 2.5 0 0 1 3.5 3.5l-2 2A2.5 2.5 0 0 1 10 10"/></svg>';
