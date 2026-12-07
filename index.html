@@ -3149,7 +3149,7 @@
     <p class="foot lone" id="last-export"></p>
     <span id="range-value" hidden></span>
 
-    <p class="closing">Feeling 77 · Nothing leaves this phone except the faces, and the few words, you choose to share.</p>
+    <p class="closing">Feeling 78 · Nothing leaves this phone except the faces, and the few words, you choose to share.</p>
   </section>
 </main>
 
@@ -3224,6 +3224,52 @@
   applyNight();
   if (dark.addEventListener) dark.addEventListener('change', applyNight);
   document.addEventListener('placechange', applyNight);
+})();
+</script>
+<script>
+/* Views: which screens and sheets get opened, counted on this phone per day and sent to paul-hub
+ * in one small beacon when the app is hidden (POST /api/views/:code, text/plain, no preflight).
+ * Names only, never content. Nothing is sent without a code, so other people's phones send nothing.
+ * Counts wait in localStorage until a beacon is queued; at most 60 names a day, 8 days kept.
+ *
+ *   Views.view('sheet:edit')   count one opening
+ *   Views.flush()              send what is waiting now (called on hide)
+ *
+ * ADAPT per app: APP, the storage KEY's prefix, hub() (the hub base URL the app already uses),
+ * code() (the code the app already has, or '' when it has none), who() ('' except Kitchen).
+ * Feeling (78): counted in showTab (today, history, export), enterDock (panel:breathe), mountSheet
+ * (sheet:day, sheet:summary, sheet:talk), openCircleSheet (sheet:circle), openCheer (panel:cheer)
+ * and openPlaces (panel:places). Circle members' phones have no hub code, so they count nothing. */
+const Views = (() => {
+  const APP = 'feeling';                     // todo | morning | lift | kitchen | feeling | door
+  const KEY = APP + '.views';                // apps on one origin share localStorage: keep the app in the key
+  const hub = () => 'https://paul-hub.paul-o-a04.workers.dev';   // HUB in the main script
+  // the hub code, read as Write with Claude and the session card read it
+  const code = () => { try { const c = localStorage.getItem('feeling.hubcode') || ''; return /^[a-z0-9]{16}$/.test(c) ? c : ''; } catch (e) { return ''; } };
+  const who = () => '';
+  const MAX_NAMES = 60, KEEP_DAYS = 8;
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+  const save = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} };
+  function view(name) {
+    if (!/^[a-z0-9][a-z0-9:._-]{0,39}$/.test(name)) return;
+    const all = load(), d = today(), day = all[d] || (all[d] = {});
+    if (!(name in day) && Object.keys(day).length >= MAX_NAMES) return;
+    day[name] = Math.min((day[name] || 0) + 1, 2000);
+    const keep = Object.keys(all).sort().slice(-KEEP_DAYS);
+    save(Object.fromEntries(keep.map((k) => [k, all[k]])));
+  }
+  function flush() {
+    const c = code(), days = load();
+    if (!c || !Object.keys(days).length || !navigator.sendBeacon) return;
+    const body = JSON.stringify(who() ? { app: APP, who: who(), days } : { app: APP, days });
+    try { if (navigator.sendBeacon(`${hub()}/api/views/${encodeURIComponent(c)}`, new Blob([body], { type: 'text/plain' }))) save({}); } catch {}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flush(); else view('open');
+  });
+  view('open');
+  return { view, flush };
 })();
 </script>
 <script>
@@ -3678,10 +3724,12 @@
     done.addEventListener('click', () => closeSheet());
     panel.appendChild(done);
 
-    mountSheet(panel, instant);
+    mountSheet(panel, instant, 'day');
   }
-  // backdrop, drag to dismiss, and the slide in: shared by the day sheet and the summary preview
-  function mountSheet(panel, instant) {
+  // backdrop, drag to dismiss, and the slide in: shared by the day sheet, the summary preview and the talk points.
+  // name is for Views (sheet:<name>); a redraw of an open sheet (instant) is not an opening.
+  function mountSheet(panel, instant, name) {
+    if (!instant && name) Views.view('sheet:' + name);
     const wrap = el('div', 'sheet');
     const back = el('div', 'backdrop');
     back.addEventListener('click', () => closeSheet());
@@ -3741,7 +3789,7 @@
   });
   // the circle lives in a sheet behind its tile
   const circleSheet = $('#circle-sheet'); let circleSheetT;
-  function openCircleSheet() { clearTimeout(circleSheetT); circleSheet.classList.remove('hidden'); requestAnimationFrame(() => requestAnimationFrame(() => circleSheet.classList.add('in'))); }
+  function openCircleSheet() { Views.view('sheet:circle'); clearTimeout(circleSheetT); circleSheet.classList.remove('hidden'); requestAnimationFrame(() => requestAnimationFrame(() => circleSheet.classList.add('in'))); }
   function closeCircleSheet() { circleSheet.classList.remove('in'); circleSheetT = setTimeout(() => circleSheet.classList.add('hidden'), 240); }   // after the 200 ms exit
   $('#circle-tile').addEventListener('click', openCircleSheet);
   $('#circle-done').addEventListener('click', closeCircleSheet);
@@ -3838,7 +3886,7 @@
     const done = el('button', 'done', 'Done'); done.type = 'button'; done.setAttribute('aria-label', 'Close');
     done.addEventListener('click', () => closeSheet());
     panel.appendChild(done);
-    mountSheet(panel);
+    mountSheet(panel, false, 'summary');
   });
   // ---------- talk points: what to bring up, as bullets. Worked out here on the phone, nothing is sent ----------
   const STOP = new Set(('about above after again against also always amazing another anything around away back because been before being below between both came cannot could didn does doing done down during each enough even ever every feel feeling feels felt from going gonna good have having here into just know like little made make many maybe more most much myself need never next nothing okay only other over people pretty quite really right same should since some something still such sure take than that thats their them then there these they thing things think this those though thought through time today told tomorrow tonight very want wanted well went were what when where which while will with without would yeah year yesterday your youre ' +
@@ -4035,7 +4083,7 @@
     const done = el('button', 'done', 'Done'); done.type = 'button'; done.setAttribute('aria-label', 'Close');
     done.addEventListener('click', () => closeSheet());
     panel.appendChild(done);
-    mountSheet(panel);
+    mountSheet(panel, false, 'talk');
   });
 
   // ---------- next session, from the to-do list through paul-hub (Feeling 73) ----------
@@ -4149,9 +4197,10 @@
       requestAnimationFrame(() => document.body.classList.remove('swap'));
     }, 450);
   }
+  function openPlaces() { placePill.classList.add('open'); Views.view('panel:places'); }
   placePill.querySelectorAll('button').forEach((b) => b.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (!placePill.classList.contains('open')) { placePill.classList.add('open'); return; }
+    if (!placePill.classList.contains('open')) { openPlaces(); return; }
     placePill.classList.remove('open'); setPlace(b.dataset.p);
   }));
   // The closed pill is 40 px and clips its own button. A tap on its border or on the 2 px around it (.headbtns::after) opens it too.
@@ -4159,7 +4208,7 @@
     if ((e.target !== e.currentTarget && e.target !== placePill) || placePill.classList.contains('open')) return;
     const r = placePill.getBoundingClientRect();
     if (e.clientX < r.left - 2 || e.clientX > r.right + 2 || e.clientY < r.top - 2 || e.clientY > r.bottom + 2) return;
-    e.stopPropagation(); placePill.classList.add('open');
+    e.stopPropagation(); openPlaces();
   });
   document.addEventListener('click', () => placePill.classList.remove('open'));
   renderPlaceRows();
@@ -4323,6 +4372,7 @@
   function closeCheer() { cheerPop.classList.remove('in'); cheerFor = null; }
   function openCheer(chip, m) {
     if (cheerFor && cheerKey(cheerFor) === cheerKey(m)) { closeCheer(); return; }
+    Views.view('panel:cheer');
     cheerFor = m; cheerPop.innerHTML = '';
     cheerPop.appendChild(el('div', 'to', 'For ' + m.name));
     const had = cheerSent(m);
@@ -4605,6 +4655,7 @@
   document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   function showTab(name) {
     if (name === current) return;
+    Views.view(name);
     const to = $('#tab-' + name);
     current = name;
     document.querySelectorAll('nav button').forEach((b) => { b.classList.toggle('on', b.dataset.tab === name); b.toggleAttribute('aria-current', b.dataset.tab === name); if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); });
@@ -4916,6 +4967,7 @@
   }
   function enterDock() {
     if (document.body.classList.contains('dock')) return;
+    Views.view('panel:breathe');
     textEl.blur();
     try { const sel = window.getSelection(); if (sel) sel.removeAllRanges(); } catch (e) {}   // a long press may have started a text selection; sit mode shows none
     document.body.classList.add('dock');
