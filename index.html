@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#D9E5E5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F171C" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png?v=70">
+<link rel="apple-touch-icon" href="icon-180.png?v=79">
 <style>
   /* ---------- v4: three places, each with a day and a night. html.night = after 22:00 or a dark phone ---------- */
   /* registered so the palette crossfades on a place or sky change instead of jumping (Feeling 59, audit M4) */
@@ -2102,7 +2102,7 @@
     <div class="wind" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
     <div class="dock-ui">
       <button class="dock-sound" id="dock-sound" type="button" aria-label="Toggle wave sound">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6.5 9H3.5v6h3l4.5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
       </button>
       <div class="breath" aria-hidden="true"></div>
       <p class="breath-cue" aria-live="polite"><span id="breath-word">In</span><small>4 · 1 · 7</small></p>
@@ -3021,11 +3021,8 @@
         <button data-p="dock" type="button" aria-label="Florida dock"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 5 H15 V7 H1 Z M4 7 H6 V11 H4 Z M11 7 H13 V11 H11 Z"/></svg></button>
       </div>
       <button id="rain-toggle" aria-label="Toggle rain" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M7 16a4 4 0 0 1 .5-7.97A5 5 0 0 1 17 9a3.5 3.5 0 0 1 .5 6.97"/>
-          <line x1="8" y1="19" x2="8" y2="21"/>
-          <line x1="12" y1="19" x2="12" y2="21"/>
-          <line x1="16" y1="19" x2="16" y2="21"/>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7.5 15.5h9.5a3.6 3.6 0 0 0 .9-7.1 5.6 5.6 0 0 0-10.8-1A4.1 4.1 0 0 0 7.5 15.5zM9 18.5l-1 2M13 18.5l-1 2M17 18.5l-1 2"/>
         </svg>
       </button>
       </div>
@@ -3045,10 +3042,8 @@
         <span class="ring r2" aria-hidden="true"></span>
         <span class="ring r3" aria-hidden="true"></span>
         <button class="mic" id="mic" type="button" aria-label="Start writing or dictating">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor" stroke="none"/>
-            <path d="M5 11a7 7 0 0 0 14 0"/>
-            <path d="M12 18v3"/>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>
           </svg>
         </button>
       </div>
@@ -3071,11 +3066,11 @@
     <div class="month">
       <div class="month-head">
         <button class="mnav" id="m-prev" type="button" aria-label="Previous month">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
         </button>
         <b id="m-label"></b>
         <button class="mnav" id="m-next" type="button" aria-label="Next month">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>
         </button>
       </div>
       <div class="mgrid" id="mgrid"></div>
@@ -3092,10 +3087,10 @@
         <button data-f="high" type="button">Good days</button>
         <button data-f="session" type="button">Session</button>
       </div>
-      <button class="searchbtn" id="search-toggle" type="button" aria-label="Search what you said" aria-expanded="false" aria-controls="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></button>
+      <button class="searchbtn" id="search-toggle" type="button" aria-label="Search what you said" aria-expanded="false" aria-controls="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></button>
     </div>
     <div class="search" id="search-box">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
       <input type="search" id="search" placeholder="Search what you said" aria-label="Search what you said">
     </div>
     <div class="daylist" id="history"></div>
@@ -3149,7 +3144,7 @@
     <p class="foot lone" id="last-export"></p>
     <span id="range-value" hidden></span>
 
-    <p class="closing">Feeling 78 · Nothing leaves this phone except the faces, and the few words, you choose to share.</p>
+    <p class="closing">Feeling 79 · Nothing leaves this phone except the faces, and the few words, you choose to share.</p>
   </section>
 </main>
 
@@ -3183,15 +3178,15 @@
 
 <nav>
   <button data-tab="today" class="on" type="button" aria-current="page">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M18.4 2.6a2 2 0 0 1 2.8 2.8L12.5 14l-3.7 1 1-3.7z"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5l4 4L9 19H5v-4zM12.5 7.5l4 4"/></svg>
     Today
   </button>
   <button data-tab="history" type="button">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.2 2"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.25"/><path d="M12 7.5V12l3 2"/></svg>
     History
   </button>
   <button data-tab="export" type="button">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.5V4M8 8l4-4 4 4M6 11.5v7A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5v-7"/></svg>
     Export
   </button>
 </nav>
@@ -3715,7 +3710,7 @@ const Views = (() => {
     panel.appendChild(card);
     const share = el('button', 'btn mid');
     share.type = 'button';
-    share.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share this day';
+    share.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.5V4M8 8l4-4 4 4M6 11.5v7A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5v-7"/></svg>Share this day';
     share.style.marginTop = '8px';
     share.addEventListener('click', () => shareDay(k));
     panel.appendChild(share);

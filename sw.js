@@ -1,5 +1,5 @@
 // Offline cache. No network calls are made except to fetch the app's own files.
-const CACHE = 'feeling-v78';
+const CACHE = 'feeling-v79';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 // Tokyo's three clips (460 KB together) are fetched with the app, so the place sounds the same offline.
 // They are tried after the app's own files and never hold up an install; one that fails is stored on first play instead.
