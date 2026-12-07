@@ -1,0 +1,12 @@
+{
+  "source": "../kit-icons/icons.svg",
+  "blocks": [
+    { "file": "index.html", "format": "sprite", "ids": {
+      "i-sound": "sound", "i-rain": "rain", "i-mic": "mic", "i-edit": "edit", "i-clock": "clock", "i-share": "share",
+      "i-search": "search", "i-chev-left": "chev-left", "i-chev-right": "chev-right", "i-flag": "flag", "i-bell": "bell",
+      "i-list": "list", "i-redo": "redo", "i-download": "download", "i-calendar": "calendar", "i-people": "people",
+      "i-moon": "moon", "i-leave": "leave", "i-link": "link", "i-copy": "copy"
+    } }
+  ],
+  "scan": ["index.html"]
+}

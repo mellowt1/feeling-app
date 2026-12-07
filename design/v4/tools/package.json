@@ -6,7 +6,9 @@
   "scripts": {
     "shoot": "node shoot.mjs",
     "contact": "node contact.mjs",
-    "lint": "node lint.mjs"
+    "lint": "node lint.mjs",
+    "icons-check": "node ../../../scripts/icons-check.mjs",
+    "icons-baseline": "node ../../../scripts/icons-baseline.mjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"
